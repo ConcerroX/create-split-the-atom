@@ -112,7 +112,7 @@ public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implement
     }
 
     public Axis axis() {
-        return getBlockState().getValue(GeneratorBlock.HORIZONTAL_AXIS);
+        return getBlockState().getValue(GeneratorBlock.AXIS);
     }
 
     public boolean isDriver() {
@@ -127,7 +127,8 @@ public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implement
     public BlockPos terminalPos() {
         BlockPos origin = getController();
         int half = width / 2;
-        return axis() == Axis.X ? origin.offset(0, width - 1, half) : origin.offset(half, width - 1, 0);
+        Axis axis = axis();
+        return GeneratorBlock.offset(origin, axis, 0, half, axis == Axis.Y ? 0 : width - 1);
     }
 
     public boolean isTerminal() {
@@ -166,7 +167,7 @@ public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implement
     public BlockPos driverPos() {
         BlockPos origin = getController();
         int half = width / 2;
-        return axis() == Axis.X ? origin.offset(0, half, half) : origin.offset(half, half, 0);
+        return GeneratorBlock.offset(origin, axis(), 0, half, half);
     }
 
     @Nullable
@@ -442,9 +443,7 @@ public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implement
             return found;
         }
         BlockPos origin = getController();
-        Axis axis = axis();
-        BlockPos far = axis == Axis.X ? origin.offset(length - 1, width - 1, width - 1)
-                : origin.offset(width - 1, width - 1, length - 1);
+        BlockPos far = GeneratorBlock.offset(origin, axis(), length - 1, width - 1, width - 1);
         for (BlockPos cell : BlockPos.betweenClosed(origin, far)) {
             for (Direction side : Direction.values()) {
                 BlockPos beside = cell.relative(side);
@@ -544,15 +543,11 @@ public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implement
         if (!GeneratorBlock.isGenerator(state)) {
             return;
         }
-        Axis axis = state.getValue(GeneratorBlock.HORIZONTAL_AXIS);
+        Axis axis = state.getValue(GeneratorBlock.AXIS);
         BlockPos origin = getController();
         int half = width / 2;
-        int dx = worldPosition.getX() - origin.getX();
-        int dy = worldPosition.getY() - origin.getY();
-        int dz = worldPosition.getZ() - origin.getZ();
-        int along = axis == Axis.X ? dx : dz;
-        int across = axis == Axis.X ? dz : dx;
-        boolean centred = dy == half && across == half;
+        int along = worldPosition.get(axis) - origin.get(axis);
+        boolean centred = worldPosition.equals(GeneratorBlock.offset(origin, axis, along, half, half));
         BlockState wanted = state
                 .setValue(GeneratorBlock.CORE, centred ? GeneratorCore.ofWidth(width) : GeneratorCore.NONE)
                 .setValue(GeneratorBlock.SEGMENT, GeneratorSegment.of(along, length));
@@ -567,8 +562,7 @@ public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implement
             return;
         }
         BlockPos origin = getController();
-        BlockPos far = axis() == Axis.X ? origin.offset(length - 1, width - 1, width - 1)
-                : origin.offset(width - 1, width - 1, length - 1);
+        BlockPos far = GeneratorBlock.offset(origin, axis(), length - 1, width - 1, width - 1);
         long total = driver.energy;
         for (BlockPos cell : BlockPos.betweenClosed(origin, far)) {
             if (level.getBlockEntity(cell) instanceof GeneratorBlockEntity part && part != driver) {
@@ -587,8 +581,7 @@ public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implement
             return;
         }
         BlockPos origin = getController();
-        BlockPos far = axis() == Axis.X ? origin.offset(length - 1, width - 1, width - 1)
-                : origin.offset(width - 1, width - 1, length - 1);
+        BlockPos far = GeneratorBlock.offset(origin, axis(), length - 1, width - 1, width - 1);
         for (BlockPos cell : BlockPos.betweenClosed(origin, far)) {
             if (level.getBlockEntity(cell) instanceof GeneratorBlockEntity part && part != terminal
                     && part.motorSpeed.getValue() != GeneratorDial.DEFAULT) {
@@ -685,7 +678,7 @@ public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implement
 
     @Override
     public int getMaxLength(Axis longAxis, int width) {
-        return longAxis == Axis.Y || width % 2 == 0 ? 0 : GeneratorTuning.MAX_LENGTH;
+        return width % 2 == 0 ? 0 : GeneratorTuning.MAX_LENGTH;
     }
 
     @Override
@@ -843,13 +836,18 @@ public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implement
 
         @Override
         protected boolean isSideActive(BlockState state, Direction direction) {
-            return GeneratorBlock.isGenerator(state) && direction == Direction.UP;
+            return GeneratorBlock.isGenerator(state) && direction == (state.getValue(GeneratorBlock.AXIS) == Axis.Y
+                    ? Direction.NORTH : Direction.UP);
         }
 
         @Override
         public void rotate(LevelAccessor level, BlockPos pos, BlockState state, PoseStack ms) {
+            if (GeneratorBlock.axisOf(state) == Axis.Y) {
+                super.rotate(level, pos, state, ms);
+                return;
+            }
             float turn = GeneratorBlock.isGenerator(state)
-                    && state.getValue(GeneratorBlock.HORIZONTAL_AXIS) == Axis.X ? 90.0F : 0.0F;
+                    && state.getValue(GeneratorBlock.AXIS) == Axis.X ? 90.0F : 0.0F;
             TransformStack.of(ms).rotateYDegrees(turn).rotateXDegrees(90.0F);
         }
     }

@@ -1,7 +1,7 @@
 {
 	"format_version": "1.9.0",
 	"credit": "Made with Blockbench",
-	"parent": "smart_piston ",
+	"parent": "minecraft:block/block",
 	"texture_size": [64, 64],
 	"textures": {
 		"0": "sta:block/smart_piston",
@@ -11,13 +11,13 @@
 		{
 			"name": "piston_body_head",
 			"from": [4, 12, 4],
-			"to": [12, 20, 12],
+			"to": [12, 16, 12],
 			"rotation": {"angle": 0, "axis": "y", "origin": [0, 6, 0]},
 			"faces": {
-				"north": {"uv": [7.5, 0, 9.5, 2], "texture": "#0"},
-				"east": {"uv": [7.5, 0, 9.5, 2], "texture": "#0"},
-				"south": {"uv": [7.5, 0, 9.5, 2], "texture": "#0"},
-				"west": {"uv": [7.5, 0, 9.5, 2], "texture": "#0"},
+				"north": {"uv": [7.5, 0, 9.5, 1], "texture": "#0"},
+				"east": {"uv": [7.5, 0, 9.5, 1], "texture": "#0"},
+				"south": {"uv": [7.5, 0, 9.5, 1], "texture": "#0"},
+				"west": {"uv": [7.5, 0, 9.5, 1], "texture": "#0"},
 				"up": {"uv": [3, 11.5, 5, 13.5], "texture": "#0"}
 			}
 		},
@@ -73,20 +73,6 @@
 				"up": {"uv": [3, 9, 5.5, 11.5], "rotation": 180, "texture": "#0"},
 				"down": {"uv": [3, 9, 5.5, 11.5], "rotation": 180, "texture": "#0"}
 			}
-		},
-		{
-			"name": "Axis",
-			"from": [0, 6, 6],
-			"to": [16, 10, 10],
-			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
-			"faces": {
-				"north": {"uv": [5.5, 9, 6.5, 13], "rotation": 90, "texture": "#0"},
-				"east": {"uv": [5.5, 10.5, 6.5, 11.5], "rotation": 270, "texture": "#0"},
-				"south": {"uv": [5.5, 9, 6.5, 13], "rotation": 270, "texture": "#0"},
-				"west": {"uv": [5.5, 10.5, 6.5, 11.5], "rotation": 270, "texture": "#0"},
-				"up": {"uv": [5.5, 9, 6.5, 13], "rotation": 270, "texture": "#0"},
-				"down": {"uv": [5.5, 9, 6.5, 13], "rotation": 270, "texture": "#0"}
-			}
 		}
 	],
 	"display": {
@@ -128,7 +114,6 @@
 			"scope": 0,
 			"color": 0,
 			"children": [1, 2, 3, 4]
-		},
-		5
+		}
 	]
 }

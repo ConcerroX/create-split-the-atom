@@ -2,6 +2,9 @@ package net.multyfora.sta.vat;
 
 import net.createmod.catnip.outliner.Outliner;
 
+import net.multyfora.sta.turbine.TurbinePortBlock;
+import net.multyfora.sta.turbine.TurbineStructure;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -41,13 +44,23 @@ public final class NozzleWrenchClient {
         if (!NozzleWrench.isNozzle(state)) {
             return;
         }
-        boolean hot = state.getValue(SteelVatBlock.PORT) == SteelVatStructure.Port.OUTPUT;
+        boolean hot = state.getBlock() instanceof TurbinePortBlock port
+                ? port.role() == TurbinePortBlock.Role.INLET : state.getValue(SteelVatBlock.PORT) == SteelVatStructure.Port.OUTPUT;
         Outliner.getInstance().showAABB(SELECTED, new AABB(chosen).inflate(1 / 32.0D))
                 .colored(hot ? HOT : COLD)
                 .lineWidth(1 / 16.0F);
-        if (mc.hitResult instanceof BlockHitResult hit
-                && NozzleWrench.canMoveTo(mc.level, chosen, hit.getBlockPos())) {
-            Outliner.getInstance().showAABB(TARGET, new AABB(hit.getBlockPos()).inflate(1 / 64.0D))
+        if (mc.hitResult instanceof BlockHitResult hit) {
+            BlockPos target = hit.getBlockPos();
+            if (state.getBlock() instanceof TurbinePortBlock) {
+                TurbineStructure.PortMove move = TurbineStructure.portMove(mc.level, chosen, target);
+                if (move == null) {
+                    return;
+                }
+                target = move.to();
+            } else if (!NozzleWrench.canMoveTo(mc.level, chosen, target)) {
+                return;
+            }
+            Outliner.getInstance().showAABB(TARGET, new AABB(target).inflate(1 / 64.0D))
                     .colored(AIM)
                     .lineWidth(1 / 32.0F);
         }

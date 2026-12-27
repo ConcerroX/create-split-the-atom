@@ -137,6 +137,37 @@ public class RadiationTest {
         }
     }
 
+    @GameTest(template = TEMPLATE, batch = "radiationRespawn")
+    public static void radiationAfterDeath(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var rule = level.getGameRules().getRule(RadiationRegistry.KEEP_RADIATION);
+        boolean original = rule.get();
+        try {
+            Patient patient = new Patient(level);
+            PlayerRadiation before = dosed(patient, 8.0D);
+            before.body.failure = 1.0D;
+            rule.set(false, level.getServer());
+            Patient cleared = new Patient(level);
+            cleared.restoreFrom(patient, false);
+            helper.assertTrue(RadiationRegistry.data(cleared).pristine(), "Death should clear radiation");
+
+            rule.set(true, level.getServer());
+            Patient respawned = new Patient(level);
+            respawned.restoreFrom(patient, false);
+            PlayerRadiation after = RadiationRegistry.data(respawned);
+            helper.assertTrue(after.lifetime == 4.0D && after.skinDose == 4.0D && after.recentDose(24) == 4.0D,
+                    "Death should halve body, skin and recent doses");
+            RadiationProcessor.process(respawned, after, 20L, new ExposureReading());
+            helper.assertTrue(respawned.isAlive() && !after.body.dead(), "Respawn inherited lethal failure");
+            Patient again = new Patient(level);
+            again.restoreFrom(respawned, false);
+            helper.assertTrue(RadiationRegistry.data(again).lifetime == 2.0D, "Second death should halve dose again");
+        } finally {
+            rule.set(original, level.getServer());
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = TEMPLATE, batch = "radiation1")
     public static void fallout_spreadsInEveryDirectionAndWeakensWithDistance(GameTestHelper helper) {
         FalloutPlume plume = burst(20.0D);

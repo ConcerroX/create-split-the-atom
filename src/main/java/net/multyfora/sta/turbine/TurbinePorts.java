@@ -55,10 +55,10 @@ public final class TurbinePorts {
         exhaustVents = List.of();
 
         BlockPos inlet = layout.inletPort();
-        Direction up = TurbinePortBlock.Role.INLET.opening();
-        inletStatus = opensOnto(level, inlet, up) ? Status.NOTHING_ON_PIPE : Status.NO_PIPE;
+        Direction inletSide = layout.inletOpening();
+        inletStatus = opensOnto(level, inlet, inletSide) ? Status.NOTHING_ON_PIPE : Status.NO_PIPE;
         if (inletStatus != Status.NO_PIPE) {
-            BlockPos outer = inlet.relative(up);
+            BlockPos outer = inlet.relative(inletSide);
             supplyVessel = level.getBlockEntity(outer) instanceof ReinforcedTankBlockEntity tank ? tank.vessel()
                     : PipePressure.nearestVessel(level, outer, TurbineTuning.PORT_SCAN_BUDGET, false);
             if (supplyVessel != null) {
@@ -67,10 +67,10 @@ public final class TurbinePorts {
         }
 
         BlockPos exhaust = layout.exhaustPort();
-        Direction down = TurbinePortBlock.Role.EXHAUST.opening();
-        exhaustStatus = opensOnto(level, exhaust, down) ? Status.NOTHING_ON_PIPE : Status.NO_PIPE;
+        Direction exhaustSide = layout.exhaustOpening();
+        exhaustStatus = opensOnto(level, exhaust, exhaustSide) ? Status.NOTHING_ON_PIPE : Status.NO_PIPE;
         if (exhaustStatus != Status.NO_PIPE) {
-            BlockPos outer = exhaust.relative(down);
+            BlockPos outer = exhaust.relative(exhaustSide);
             SteamSink direct = PipePressure.sinkAt(level, outer);
             exhaustSink = direct != null ? direct
                     : PipePressure.nearestSink(level, outer, TurbineTuning.PORT_SCAN_BUDGET, false);
@@ -81,11 +81,11 @@ public final class TurbinePorts {
         if (exhaustSink == null && level instanceof ServerLevel server) {
             List<SteamVents.Mouth> vents = new ArrayList<>();
             if (exhaustStatus == Status.NO_PIPE) {
-                if (SteamVents.opensToAir(server, exhaust, down)) {
-                    vents.add(new SteamVents.Mouth(exhaust, down, 0.0D, true));
+                if (SteamVents.opensToAir(server, exhaust, exhaustSide)) {
+                    vents.add(new SteamVents.Mouth(exhaust, exhaustSide, 0.0D, true));
                 }
             } else {
-                SteamVents.walk(server, exhaust.relative(down), down, true, vents);
+                SteamVents.walk(server, exhaust.relative(exhaustSide), exhaustSide, true, vents);
             }
             if (!vents.isEmpty()) {
                 exhaustVents = List.copyOf(vents);

@@ -9,6 +9,9 @@ import org.jetbrains.annotations.Nullable;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.content.equipment.wrench.WrenchItem;
 
+import net.multyfora.sta.turbine.TurbinePortBlock;
+import net.multyfora.sta.turbine.TurbineStructure;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -68,7 +71,8 @@ public final class NozzleWrench {
     }
 
     public static boolean isNozzle(BlockState state) {
-        return state.getBlock() instanceof SteelVatBlock && state.hasProperty(SteelVatBlock.PORT)
+        return state.getBlock() instanceof TurbinePortBlock
+                || state.getBlock() instanceof SteelVatBlock && state.hasProperty(SteelVatBlock.PORT)
                 && state.getValue(SteelVatBlock.PORT) != SteelVatStructure.Port.NONE;
     }
 
@@ -90,7 +94,7 @@ public final class NozzleWrench {
         return from != null && to != null && from.side() == to.side();
     }
 
-    static InteractionResult use(BlockState state, UseOnContext context) {
+    public static InteractionResult use(BlockState state, UseOnContext context) {
         Player player = context.getPlayer();
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
@@ -105,7 +109,15 @@ public final class NozzleWrench {
                 IWrenchable.playRotateSound(level, pos);
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }
-            if (canMoveTo(level, chosen, pos)) {
+            if (level.getBlockState(chosen).getBlock() instanceof TurbinePortBlock) {
+                TurbineStructure.PortMove move = TurbineStructure.portMove(level, chosen, pos);
+                if (move != null) {
+                    if (!level.isClientSide && move.apply(level)) {
+                        level.playSound(null, pos, SoundEvents.NETHERITE_BLOCK_PLACE, SoundSource.BLOCKS, 0.8F, 0.9F);
+                    }
+                    return InteractionResult.sidedSuccess(level.isClientSide);
+                }
+            } else if (canMoveTo(level, chosen, pos)) {
                 if (!level.isClientSide) {
                     SteelVatBlockEntity vat = vatOf(level, chosen);
                     if (vat != null && vat.moveNozzle(chosen, pos)) {
@@ -115,7 +127,7 @@ public final class NozzleWrench {
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }
         }
-        if (isNozzle(state) && vatOf(level, pos) != null) {
+        if (state.getBlock() instanceof TurbinePortBlock || isNozzle(state) && vatOf(level, pos) != null) {
             selections.put(player.getUUID(), pos.immutable());
             IWrenchable.playRotateSound(level, pos);
             return InteractionResult.sidedSuccess(level.isClientSide);

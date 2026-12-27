@@ -8,6 +8,7 @@
     "sta:reinforced_fluid_pipe",
     "sta:encased_reinforced_fluid_pipe",
     "sta:pressuriser",
+    "sta:smart_piston",
     "sta:basic_centrifuge",
     "sta:industrial_pump",
     "sta:deepslate_uranium_ore",

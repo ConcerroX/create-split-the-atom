@@ -7,12 +7,12 @@ import com.simibubi.create.foundation.block.connected.CTSpriteShiftEntry;
 import com.simibubi.create.foundation.block.connected.CTSpriteShifter;
 import com.simibubi.create.foundation.block.connected.CTModel;
 import com.simibubi.create.foundation.block.connected.ConnectedTextureBehaviour;
-import com.simibubi.create.foundation.block.connected.SimpleCTBehaviour;
 
 import org.jetbrains.annotations.Nullable;
 
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.reactor.ControlRodGuideBlock;
+import net.multyfora.sta.vat.ReactorGlassCasingBlock;
 import net.multyfora.sta.vat.SteelVatBlock;
 import net.multyfora.sta.vat.SteelVatStructure;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -35,58 +35,62 @@ public class SteelCasingClient {
 
     public static final ConnectedTextureBehaviour BEHAVIOUR = new EncasedCTBehaviour(CASING);
 
-    public static final CTSpriteShiftEntry REACTOR_CASING = CTSpriteShifter.getCT(
-            AllCTTypes.OMNIDIRECTIONAL,
-            ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/reactor_casing"),
-            ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/reactor_casing_connected"));
+    public static final CTSpriteShiftEntry REACTOR_CASING = connected("reactor_casing", "reactor_casing");
+    public static final CTSpriteShiftEntry REACTOR_GLASS = connected("reactor_glass_casing", "reactor_glass_casing");
+    private static final CTSpriteShiftEntry GLASS_HORIZONTAL = connected("reactor_glass_casing_horizontal",
+            "reactor_glass_casing_horizontal");
+    public static final CTSpriteShiftEntry REACTOR_TOP = connected("reactor_casing_top", "reactor_casing_top");
+    public static final CTSpriteShiftEntry REACTOR_BOTTOM = connected("reactor_casing_bottom", "reactor_casing_bottom");
+    private static final CTSpriteShiftEntry GUIDE_PORT_TOP = connected("reactor_casing", "reactor_casing_top");
+    private static final CTSpriteShiftEntry GUIDE_PORT_BOTTOM = connected("reactor_casing", "reactor_casing_bottom");
 
-    public static final CTSpriteShiftEntry REACTOR_TOP = CTSpriteShifter.getCT(
-            AllCTTypes.OMNIDIRECTIONAL,
-            ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/reactor_casing"),
-            ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/reactor_casing_top_connected"));
-
-    public static final CTSpriteShiftEntry REACTOR_BOTTOM = CTSpriteShifter.getCT(
-            AllCTTypes.OMNIDIRECTIONAL,
-            ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/reactor_casing"),
-            ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/reactor_casing_bottom_connected"));
-
-    public static final CTSpriteShiftEntry REACTOR_GLASS = CTSpriteShifter.getCT(
-            AllCTTypes.OMNIDIRECTIONAL,
-            ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/reactor_glass_casing"),
-            ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/reactor_glass_casing_connected"));
-
-    private static SteelVatStructure.Part partOf(BlockState state) {
-        if (state.getBlock() instanceof ControlRodGuideBlock) {
-            return SteelVatStructure.Part.LID;
-        }
-        return state.hasProperty(SteelVatBlock.PART) ? state.getValue(SteelVatBlock.PART) : SteelVatStructure.Part.WALL;
+    private static CTSpriteShiftEntry connected(String source, String target) {
+        return CTSpriteShifter.getCT(AllCTTypes.OMNIDIRECTIONAL,
+                ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/" + source),
+                ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "block/" + target + "_connected"));
     }
 
-    private static boolean casing(BlockState state) {
-        return state.is(SplittheAtom.STEEL_VAT.get()) || state.getBlock() instanceof ControlRodGuideBlock;
+    private static class ReactorGlassCTBehaviour extends ConnectedTextureBehaviour.Base {
+
+        @Override
+        public CTSpriteShiftEntry getShift(BlockState state, Direction direction, @Nullable TextureAtlasSprite sprite) {
+            return direction.getAxis() == Direction.Axis.Y ? GLASS_HORIZONTAL : REACTOR_GLASS;
+        }
     }
 
     private static class ReactorCasingCTBehaviour extends ConnectedTextureBehaviour.Base {
 
+        private static boolean hasRotatedCasing(BlockState state) {
+            return state.getValue(SteelVatBlock.PORT) != SteelVatStructure.Port.NONE;
+        }
+
         @Override
         public CTSpriteShiftEntry getShift(BlockState state, Direction direction, @Nullable TextureAtlasSprite sprite) {
-            if (direction.getAxis() != Direction.Axis.Y) {
-                return state.getBlock() instanceof ControlRodGuideBlock ? null : REACTOR_CASING;
-            }
-            return switch (partOf(state)) {
-                case LID -> REACTOR_TOP;
-                case FLOOR -> REACTOR_BOTTOM;
-                case WALL -> REACTOR_CASING;
+            boolean guideOrPort = state.getBlock() instanceof ControlRodGuideBlock || hasRotatedCasing(state);
+            return switch (direction) {
+                case UP -> guideOrPort ? GUIDE_PORT_TOP : REACTOR_TOP;
+                case DOWN -> guideOrPort ? GUIDE_PORT_BOTTOM : REACTOR_BOTTOM;
+                default -> REACTOR_CASING;
             };
+        }
+
+        @Override
+        protected Direction getUpDirection(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face) {
+            return face.getAxis() == Direction.Axis.Y && hasRotatedCasing(state)
+                    ? state.getValue(SteelVatBlock.FACING) : super.getUpDirection(reader, pos, state, face);
+        }
+
+        @Override
+        protected Direction getRightDirection(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face) {
+            return face.getAxis() == Direction.Axis.Y && hasRotatedCasing(state)
+                    ? state.getValue(SteelVatBlock.FACING).getCounterClockWise() : super.getRightDirection(reader, pos, state, face);
         }
 
         @Override
         public boolean connectsTo(BlockState state, BlockState other, BlockAndTintGetter reader, BlockPos pos,
                 BlockPos otherPos, Direction face) {
-            if (isBeingBlocked(state, reader, pos, otherPos, face) || !casing(state) || !casing(other)) {
-                return false;
-            }
-            return face.getAxis() != Direction.Axis.Y || partOf(state) == partOf(other);
+            return other.getBlock() instanceof SteelVatBlock && !(other.getBlock() instanceof ReactorGlassCasingBlock)
+                    && !isBeingBlocked(state, reader, pos, otherPos, face);
         }
     }
 
@@ -103,6 +107,6 @@ public class SteelCasingClient {
                         model -> new CTModel(model, new ReactorCasingCTBehaviour()));
         CreateClient.MODEL_SWAPPER.getCustomBlockModels()
                 .register(ResourceLocation.fromNamespaceAndPath(SplittheAtom.MODID, "reactor_glass_casing"),
-                        model -> new CTModel(model, new SimpleCTBehaviour(REACTOR_GLASS)));
+                        model -> new CTModel(model, new ReactorGlassCTBehaviour()));
     }
 }

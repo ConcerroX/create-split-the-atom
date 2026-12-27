@@ -2,6 +2,8 @@ package net.multyfora.sta;
 
 
 import com.simibubi.create.AllBlocks;
+import com.simibubi.create.api.contraption.ContraptionType;
+import com.simibubi.create.api.registry.CreateRegistries;
 import com.simibubi.create.api.stress.BlockStressValues;
 import com.simibubi.create.content.decoration.encasing.EncasingRegistry;
 import com.simibubi.create.content.decoration.encasing.CasingBlock;
@@ -123,6 +125,10 @@ import net.multyfora.sta.siren.Sirens;
 import net.multyfora.sta.heat.WaterHeat;
 import net.multyfora.sta.particle.StaParticleRegistration;
 import net.multyfora.sta.particle.StaParticles;
+import net.multyfora.sta.piston.SmartPistonBlock;
+import net.multyfora.sta.piston.SmartPistonBlockEntity;
+import net.multyfora.sta.piston.SmartPistonContraption;
+import net.multyfora.sta.piston.SmartPistonRenderer;
 import net.multyfora.sta.pressuriser.PressuriserBlock;
 import net.multyfora.sta.pressuriser.PressuriserBlockEntity;
 import net.multyfora.sta.pressuriser.PressuriserClient;
@@ -429,6 +435,24 @@ public class SplittheAtom {
                     .of(ReinforcedFluidPipeBlockEntity::new, REINFORCED_FLUID_PIPE.get(),
                             ENCASED_REINFORCED_FLUID_PIPE.get())
                     .build(null));
+
+    private static final DeferredRegister<ContraptionType> CONTRAPTIONS =
+            DeferredRegister.create(CreateRegistries.CONTRAPTION_TYPE, MODID);
+    public static final DeferredHolder<ContraptionType, ContraptionType> SMART_PISTON_CONTRAPTION =
+            CONTRAPTIONS.register("smart_piston", () -> new ContraptionType(SmartPistonContraption::new));
+
+    public static final DeferredBlock<SmartPistonBlock> SMART_PISTON = BLOCKS.register("smart_piston",
+            () -> new SmartPistonBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)
+                    .noOcclusion().dynamicShape().pushReaction(PushReaction.BLOCK)
+                    .isRedstoneConductor((state, level, pos) -> false)));
+    public static final DeferredBlock<SmartPistonBlock.Head> SMART_PISTON_HEAD = BLOCKS.register("smart_piston_head",
+            () -> new SmartPistonBlock.Head(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)
+                    .noOcclusion().noLootTable()));
+    public static final DeferredItem<BlockItem> SMART_PISTON_ITEM = ITEMS.registerItem(
+            "smart_piston", properties -> new BlockItem(SMART_PISTON.get(), properties));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SmartPistonBlockEntity>> SMART_PISTON_ENTITY =
+            BLOCK_ENTITIES.register("smart_piston", () -> BlockEntityType.Builder
+                    .of(SmartPistonBlockEntity::new, SMART_PISTON.get()).build(null));
 
     public static final DeferredBlock<PressuriserBlock> PRESSURISER = BLOCKS.register(
             "pressuriser", () -> new PressuriserBlock(
@@ -790,6 +814,7 @@ public class SplittheAtom {
                         output.accept(CORIUM_ITEM.get());
                         output.accept(NUCLEAR_WASTE_DRUM_ITEM.get());
                         output.accept(REINFORCED_TANK_ITEM.get());
+                        output.accept(SMART_PISTON_ITEM.get());
                         output.accept(PRESSURISER_ITEM.get());
                         output.accept(REINFORCED_FLUID_PIPE_ITEM.get());
                         output.accept(INDUSTRIAL_PUMP_ITEM.get());
@@ -864,6 +889,7 @@ public class SplittheAtom {
             modEventBus.addListener(CondenserClient::registerItemColors);
             modEventBus.addListener(FuelRodClient::registerBlockColors);
             modEventBus.addListener(FuelRodClient::registerItemColors);
+            modEventBus.addListener(SmartPistonRenderer::onClientSetup);
             modEventBus.addListener(PressuriserClient::onClientSetup);
             modEventBus.addListener(GeneratorClient::onClientSetup);
             modEventBus.addListener(CableClient::onClientSetup);
@@ -887,6 +913,7 @@ public class SplittheAtom {
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
+        CONTRAPTIONS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);
         StaFeatures.FEATURES.register(modEventBus);
         DepositEnabledCondition.CONDITIONS.register(modEventBus);
@@ -998,6 +1025,7 @@ public class SplittheAtom {
         event.registerBlockEntityRenderer(FUEL_ROD_ENTITY.get(), FuelRodRenderer::new);
         event.registerBlockEntityRenderer(FUEL_GRAPPLE_ENTITY.get(), FuelGrappleRenderer::new);
         TurbineClient.registerRenderers(event);
+        event.registerBlockEntityRenderer(SMART_PISTON_ENTITY.get(), SmartPistonRenderer::new);
         PressuriserClient.registerRenderers(event);
         GeneratorClient.registerRenderers(event);
         if (SteelCables.LOADED) {
@@ -1012,6 +1040,8 @@ public class SplittheAtom {
         event.register(BasicCentrifugeRenderer.BASIN_MODEL);
         event.register(BasicCentrifugeRenderer.COG_MODEL);
         event.register(BasicCentrifugeRenderer.LID_MODEL);
+        event.register(ModelResourceLocation.standalone(SmartPistonRenderer.HEAD.modelLocation()));
+        event.register(ModelResourceLocation.standalone(SmartPistonRenderer.ROD.modelLocation()));
         IndustrialPumpRenderer.registerAdditionalModels(event);
         FuelRodRenderer.registerAdditionalModels(event);
         FuelGrappleRenderer.registerAdditionalModels(event);
@@ -1116,9 +1146,11 @@ public class SplittheAtom {
             if (ModList.get().isLoaded("simulated")) {
                 SimulatedBombAssembly.register();
             }
+            RadiationRegistry.registerGameRules();
             RadiationSources.bootstrap();
             MineralBrineInteractions.register();
             Brinelogging.refreshFluidCaches();
+            BlockStressValues.IMPACTS.register(SMART_PISTON.get(), () -> 8);
             BlockStressValues.IMPACTS.register(PRESSURISER.get(), () -> HeatTuning.PRESSURISER_STRESS_IMPACT);
             EncasingRegistry.addVariant(REINFORCED_FLUID_PIPE.get(), ENCASED_REINFORCED_FLUID_PIPE.get());
             EncasingRegistry.addVariant(REACTOR_HEAT_PIPE.get(), ENCASED_HEAT_PIPE.get());

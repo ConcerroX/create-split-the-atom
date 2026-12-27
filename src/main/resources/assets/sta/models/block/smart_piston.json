@@ -1,7 +1,7 @@
 {
 	"format_version": "1.9.0",
 	"credit": "Made with Blockbench",
-	"parent": "smart_piston ",
+	"parent": "sta:block/smart_piston_support",
 	"texture_size": [128, 128],
 	"textures": {
 		"0": "sta:block/smart_piston",

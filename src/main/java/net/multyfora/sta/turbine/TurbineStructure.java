@@ -158,10 +158,90 @@ public final class TurbineStructure {
                 component.joinTurbine(layout.chest());
             }
         }
-        placePort(level, layout.inletPort(), SplittheAtom.TURBINE_STEAM_INLET.get().defaultBlockState()
-                .setValue(TurbinePortBlock.FACING, flow.getClockWise()), layout);
-        placePort(level, layout.exhaustPort(), SplittheAtom.TURBINE_STEAM_EXHAUST.get().defaultBlockState(), layout);
+        placeInlet(level, layout);
+        placeExhaust(level, layout);
         level.playSound(null, layout.chest(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.6F, 0.7F);
+    }
+
+    private static void placeInlet(Level level, TurbineLayout layout) {
+        placePort(level, layout.inletPort(), SplittheAtom.TURBINE_STEAM_INLET.get().defaultBlockState()
+                .setValue(TurbinePortBlock.FACING, layout.across())
+                .setValue(TurbinePortBlock.OPENING, layout.inletOpening()), layout);
+    }
+
+    private static void placeExhaust(Level level, TurbineLayout layout) {
+        placePort(level, layout.exhaustPort(), SplittheAtom.TURBINE_STEAM_EXHAUST.get().defaultBlockState()
+                .setValue(TurbinePortBlock.OPENING, layout.exhaustOpening()), layout);
+    }
+
+    @Nullable
+    public static PortMove portMove(Level level, BlockPos from, BlockPos target) {
+        BlockState state = level.getBlockState(from);
+        if (!(state.getBlock() instanceof TurbinePortBlock port) || from.equals(target)) {
+            return null;
+        }
+        BlockPos base = from.relative(state.getValue(TurbinePortBlock.OPENING).getOpposite());
+        BlockPos controller = controllerOf(level, base);
+        if (controller == null || !(level.getBlockEntity(controller) instanceof TurbineSteamChestBlockEntity chest)) {
+            return null;
+        }
+        TurbineLayout layout = chest.layout();
+        boolean inlet = port.role() == TurbinePortBlock.Role.INLET;
+        if (layout == null || !from.equals(inlet ? layout.inletPort() : layout.exhaustPort())) {
+            return null;
+        }
+        TurbineLayout.Mounts mounts = layout.mounts();
+        BlockPos other = inlet ? layout.exhaustPort() : layout.inletPort();
+        if (target.equals(other) && level.getBlockState(other).getBlock() instanceof TurbinePortBlock second
+                && second.role() != port.role()) {
+            return new PortMove(chest, from, other,
+                    new TurbineLayout.Mounts(mounts.chestSide(), mounts.hoodSide(), !mounts.swapped()));
+        }
+        BlockState casing = level.getBlockState(target);
+        if (!(casing.getBlock() instanceof TurbineCasingBlock)) {
+            return null;
+        }
+        boolean hoodEnd = inlet == mounts.swapped();
+        Direction side = casing.getValue(TurbineCasingBlock.FACING).getOpposite();
+        BlockPos dest = target.relative(side);
+        if (side.getAxis() == layout.flow().getAxis() || !dest.equals(layout.portAt(hoodEnd, side))
+                || !level.isInWorldBounds(dest) || !level.isLoaded(dest) || !isClear(level, dest)) {
+            return null;
+        }
+        return new PortMove(chest, from, dest, hoodEnd
+                ? new TurbineLayout.Mounts(mounts.chestSide(), side, mounts.swapped())
+                : new TurbineLayout.Mounts(side, mounts.hoodSide(), mounts.swapped()));
+    }
+
+    public record PortMove(TurbineSteamChestBlockEntity chest, BlockPos from, BlockPos to, TurbineLayout.Mounts mounts) {
+        public boolean apply(Level level) {
+            if (!(level.getBlockEntity(from) instanceof TurbinePortBlockEntity source)
+                    || !chest.getBlockPos().equals(source.controllerPos())) {
+                return false;
+            }
+            boolean swap = mounts.swapped() != chest.layout().mounts().swapped();
+            boolean inlet = source.role() == TurbinePortBlock.Role.INLET;
+            if (swap) {
+                if (!(level.getBlockEntity(to) instanceof TurbinePortBlockEntity other)
+                        || !chest.getBlockPos().equals(other.controllerPos())) {
+                    return false;
+                }
+                other.leaveTurbine();
+            }
+            source.leaveTurbine();
+            if (!swap) {
+                level.removeBlock(from, false);
+            }
+            chest.updateMounts(mounts);
+            TurbineLayout updated = chest.layout();
+            if (swap || inlet) {
+                placeInlet(level, updated);
+            }
+            if (swap || !inlet) {
+                placeExhaust(level, updated);
+            }
+            return true;
+        }
     }
 
     private static void placePort(Level level, BlockPos pos, BlockState state, TurbineLayout layout) {

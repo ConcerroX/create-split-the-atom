@@ -3,6 +3,8 @@ package net.multyfora.sta.turbine;
 import java.util.List;
 
 import com.simibubi.create.AllBlocks;
+import com.simibubi.create.AllItems;
+import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.simpleRelays.ShaftBlock;
 
@@ -76,6 +78,70 @@ public class TurbineTest {
         condenser.setPressure(HeatTuning.TANK_CONDENSER_VACUUM_PRESSURE);
         condenser.setTemperature(WaterPhysics.boilingPointKelvin(HeatTuning.TANK_CONDENSER_VACUUM_PRESSURE));
         return taken;
+    }
+
+    private static void wrench(GameTestHelper helper, Player player, BlockPos pos) {
+        BlockState state = helper.getLevel().getBlockState(pos);
+        UseOnContext context = new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND,
+                player.getMainHandItem(), new BlockHitResult(pos.getCenter(), Direction.UP, pos, false));
+        ((IWrenchable) state.getBlock()).onWrenched(state, context);
+    }
+
+    @GameTest(template = "empty16x32x16")
+    public static void wrenchMovesAndSwapsSteamPorts(GameTestHelper helper) {
+        TurbineSteamChestBlockEntity chest = build(helper, CHEST, Direction.EAST, TurbineSize.COMPACT);
+        TurbineLayout original = chest.layout();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, AllItems.WRENCH.asStack());
+        BlockPos side = original.chest().south(2);
+        BlockPos inlet = original.inletPort();
+        BlockPos exhaust = original.exhaustPort();
+        helper.assertTrue(TurbineStructure.portMove(helper.getLevel(), inlet, side.east()) == null
+                && TurbineStructure.portMove(helper.getLevel(), inlet, side.above()) == null
+                && TurbineStructure.portMove(helper.getLevel(), inlet, original.hood().south(3)) == null,
+                "Only the flat centres on the selected end can take a port");
+        helper.getLevel().setBlockAndUpdate(side.south(), Blocks.STONE.defaultBlockState());
+        wrench(helper, player, inlet);
+        wrench(helper, player, side);
+        helper.assertTrue(chest.layout().equals(original) && helper.getLevel().getBlockState(side.south()).is(Blocks.STONE),
+                "A port must not replace an obstruction");
+        helper.getLevel().removeBlock(side.south(), false);
+        wrench(helper, player, inlet);
+        wrench(helper, player, side);
+        helper.assertTrue(chest.layout().inletPort().equals(side.south()) && helper.getLevel().getBlockState(inlet).isAir(),
+                "The inlet moves to the side and leaves its old spot empty");
+        wrench(helper, player, exhaust);
+        wrench(helper, player, side.south());
+        TurbineLayout swapped = chest.layout();
+        helper.assertTrue(swapped.inletPort().equals(exhaust) && swapped.exhaustPort().equals(side.south())
+                && swapped.shaftOutput().equals(original.shaftOutput()), "Swapping preserves the shaft and both sockets");
+        IFluidHandler bottom = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, exhaust, Direction.DOWN);
+        IFluidHandler lateral = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, side.south(), Direction.SOUTH);
+        helper.assertTrue(bottom != null && lateral != null
+                && helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, exhaust, Direction.UP) == null,
+                "Only the outward faces accept pipes");
+        FluidStack steam = new FluidStack(StaFluids.STEAM.get(), 50);
+        helper.assertTrue(bottom.fill(steam, FluidAction.EXECUTE) == 50 && lateral.fill(steam, FluidAction.EXECUTE) == 0,
+                "Only the new inlet accepts steam");
+        wrench(helper, player, side.south());
+        wrench(helper, player, original.chest().above(2));
+        helper.assertTrue(chest.layout().exhaustPort().equals(inlet) && chest.steam().chest() == 50,
+                "The swapped exhaust can move without losing steam");
+        wrench(helper, player, inlet);
+        wrench(helper, player, side);
+        var saved = chest.saveWithoutMetadata(helper.getLevel().registryAccess());
+        chest.loadWithComponents(saved, helper.getLevel().registryAccess());
+        helper.assertTrue(swapped.equals(chest.layout()), "The controller remembers the port layout");
+        tank(helper, exhaust.below());
+        tank(helper, side.south(2));
+        helper.runAfterDelay(45, () -> {
+            helper.assertTrue(chest.isAssembled() && chest.ports().inletStatus() == TurbinePorts.Status.CONNECTED
+                    && chest.ports().exhaustStatus() == TurbinePorts.Status.CONNECTED, "Both moved connections work");
+            chest.disassemble();
+            helper.assertTrue(helper.getLevel().getBlockState(exhaust).isAir()
+                    && helper.getLevel().getBlockState(side.south()).isAir(), "Both moved ports come off with the casing");
+            helper.succeed();
+        });
     }
 
     @GameTest(template = "empty16x32x16")

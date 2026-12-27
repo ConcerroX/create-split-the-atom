@@ -22,6 +22,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 
 import net.neoforged.bus.api.IEventBus;
@@ -105,6 +106,13 @@ public final class RadiationRegistry {
     private static DeferredItem<ArmorItem> hazmat(String name, ArmorItem.Type type) {
         return SplittheAtom.ITEMS.registerItem(name, properties -> new ArmorItem(HAZMAT, type, properties),
                 new Item.Properties().durability(type.getDurability(10)));
+    }
+
+    static GameRules.Key<GameRules.BooleanValue> KEEP_RADIATION;
+
+    public static void registerGameRules() {
+        KEEP_RADIATION = GameRules.register("keepRadiation", GameRules.Category.PLAYER,
+                GameRules.BooleanValue.create(false));
     }
 
     public static void register(IEventBus modEventBus) {

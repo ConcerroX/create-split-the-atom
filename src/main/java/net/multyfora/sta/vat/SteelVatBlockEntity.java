@@ -1416,6 +1416,11 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
         return tank.getCapacity() <= 0 ? 0.0F : Math.min(1.0F, tank.getFluidAmount() / (float) tank.getCapacity());
     }
 
+    public float visualFill() {
+        float fill = fill();
+        return holdsWater() ? Math.min(fill, 0.999F) : fill;
+    }
+
     public double getTemperature() {
         SteelVatBlockEntity vat = getControllerBE();
         return vat == null ? HeatTuning.AMBIENT_TEMPERATURE : vat.temperature;

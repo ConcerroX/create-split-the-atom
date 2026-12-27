@@ -37,7 +37,7 @@ public class TurbinePortBlockEntity extends BlockEntity implements TurbineCompon
 
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, SplittheAtom.TURBINE_PORT_ENTITY.get(),
-                (port, side) -> side == null || side == port.role().opening() ? port.handler : null);
+                (port, side) -> side == null || side == port.getBlockState().getValue(TurbinePortBlock.OPENING) ? port.handler : null);
     }
 
     public TurbinePortBlock.Role role() {

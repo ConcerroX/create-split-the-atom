@@ -5,6 +5,7 @@ import com.simibubi.create.api.equipment.goggles.IProxyHoveringInformation;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 
 import net.multyfora.sta.SplittheAtom;
+import net.multyfora.sta.vat.NozzleWrench;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -70,7 +71,7 @@ public class TurbineCasingBlock extends DirectionalBlock implements IWrenchable,
 
     @Override
     public InteractionResult onWrenched(BlockState state, UseOnContext context) {
-        return InteractionResult.PASS;
+        return NozzleWrench.use(state, context);
     }
 
     @Override
