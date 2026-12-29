@@ -22,7 +22,6 @@
     "BracketBlockMixin",
     "BlazeBurnerBlockEntityMixin",
     "StateDefinitionBuilderAccessor",
-    "BlockBrineMixin",
     "BlockStateBaseBrineMixin",
     "LevelChunkBrineMixin",
     "SimpleWaterloggedBlockMixin",
